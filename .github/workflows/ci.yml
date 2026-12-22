@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Rust tests, scripts and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Rust 1.98.0
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal
+          rustup default 1.98.0
+          rustup component add rustfmt
+
+      - name: Fetch pinned Rayhunter
+        run: ./fetch-rayhunter.sh
+
+      - name: Rust unit tests
+        run: cd native && cargo test --locked --lib
+
+      - name: Check shell scripts
+        run: sh -n build-apk.sh build-native.sh fetch-rayhunter.sh tools/*.sh
+
+      - name: Check Rust formatting
+        run: cd native && cargo fmt -- --check
