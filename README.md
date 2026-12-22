@@ -1,6 +1,8 @@
 # Rayhunter MTK
 
-[English](README.en.md) · [Licencia GPL-3.0](LICENSE) · [Cambios](CHANGELOG.md)
+[![CI](https://github.com/Glitchboi-sudo/rayhunter-mtk/actions/workflows/ci.yml/badge.svg)](https://github.com/Glitchboi-sudo/rayhunter-mtk/actions/workflows/ci.yml)
+
+[English](README.en.md) · [Licencia GPL-3.0](LICENSE) · [Cambios](CHANGELOG.md) · [Seguridad](SECURITY.md)
 
 Detección de antenas falsas (capturadores de IMSI) en teléfonos MediaTek con root, sin dejar de usar el
 teléfono. **Basado en [Rayhunter](https://github.com/EFForg/rayhunter), de la Electronic Frontier
@@ -21,7 +23,8 @@ para detectar capturadores de IMSI. Está pensada para módems Qualcomm, donde l
 hotspot portátil. Rayhunter MTK retoma su motor de detección y lo lleva a teléfonos MediaTek con root,
 donde la señalización LTE se obtiene del servicio `md_monitor` del fabricante.
 
-De Rayhunter se reutiliza, en la revisión fijada `e9332b3` (versión 0.13.0, GPL-3.0):
+De Rayhunter se reutiliza, en la revisión fijada `e9332b3` (Rayhunter 0.13.0 según su `Cargo.toml`,
+35 commits posterior a la etiqueta `v0.13.0`, GPL-3.0):
 
 - los detectores y su lógica de alertas;
 - los decodificadores RRC y NAS, y el formato de reporte NDJSON;
@@ -62,8 +65,17 @@ Si la pruebas, abre un issue con el resultado: es la ayuda más útil que puedes
 
 ## Instalar
 
-1. Instala el APK: `adb install rayhunter-mtk-0.2.1.apk`
-2. Con el teléfono conectado, inicia el puente root: `tools/start-bridge.sh`
+La [release v0.2.1](https://github.com/Glitchboi-sudo/rayhunter-mtk/releases/tag/v0.2.1) trae el APK y
+`SHA256SUMS`. El script del puente está en el repositorio, no en la release.
+
+1. Descarga `rayhunter-mtk-0.2.1.apk` y `SHA256SUMS`, comprueba la suma (`sha256sum -c SHA256SUMS`) e
+   instala el APK: `adb install rayhunter-mtk-0.2.1.apk`
+2. Con el teléfono conectado, descarga el script del puente y ejecútalo:
+
+       curl -fsSLO https://raw.githubusercontent.com/Glitchboi-sudo/rayhunter-mtk/main/tools/start-bridge.sh
+       sh start-bridge.sh
+
+   También puedes clonar el repositorio y ejecutar `tools/start-bridge.sh`.
 3. Abre Rayhunter MTK y toca **Empezar a vigilar**. Tarda unos 10 segundos en empezar a escuchar.
 
 El paso 2 se repite después de cada reinicio y de cada actualización de la app. Usa la sintaxis `su 0 comando`
@@ -105,8 +117,11 @@ En Linux x86_64, con JDK 17, `git`, `curl`, `unzip` y un compilador de C:
 El APK se firma con una clave tuya que se crea en `~/.config/rayhunter-mtk/signing.p12`. Android no
 actualiza una app firmada con otra clave: si ya tenías el APK publicado, desinstálalo antes.
 
-Cómo funciona por dentro: [docs/como-funciona.md](docs/como-funciona.md). Para colaborar:
-[CONTRIBUTING.md](CONTRIBUTING.md).
+Para las pruebas del motor (`tools/test.sh`) no hace falta la toolchain de 4 GB: usa el `cargo` de
+`~/.local/share/rayhunter-mtk-toolchain` si existe y, si no, el del sistema (en CI se usa Rust 1.98.0).
+El script descarga Rayhunter con `git` la primera vez. Cómo funciona por dentro:
+[docs/como-funciona.md](docs/como-funciona.md). Para colaborar: [CONTRIBUTING.md](CONTRIBUTING.md).
+Para reportar un problema de seguridad: [SECURITY.md](SECURITY.md).
 
 ## Licencia y créditos
 

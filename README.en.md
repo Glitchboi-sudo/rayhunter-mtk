@@ -1,6 +1,8 @@
 # Rayhunter MTK
 
-[Español](README.md) · [GPL-3.0 license](LICENSE) · [Changelog](CHANGELOG.md)
+[![CI](https://github.com/Glitchboi-sudo/rayhunter-mtk/actions/workflows/ci.yml/badge.svg)](https://github.com/Glitchboi-sudo/rayhunter-mtk/actions/workflows/ci.yml)
+
+[Español](README.md) · [GPL-3.0 license](LICENSE) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 
 Detect fake cell towers (IMSI catchers) on a rooted MediaTek phone while still using it as a phone.
 **Based on the EFF's [Rayhunter](https://github.com/EFForg/rayhunter).**
@@ -20,7 +22,8 @@ IMSI catchers. It targets Qualcomm modems, where it reads `/dev/diag` from a mob
 takes its detection engine and brings it to rooted MediaTek phones, where LTE signalling comes from the
 vendor's `md_monitor` service.
 
-Reused from Rayhunter at the pinned revision `e9332b3` (version 0.13.0, GPL-3.0):
+Reused from Rayhunter at the pinned revision `e9332b3` (Rayhunter 0.13.0 according to its `Cargo.toml`,
+35 commits after the `v0.13.0` tag, GPL-3.0):
 
 - the detectors and their alerting logic;
 - the RRC and NAS decoders, and the NDJSON report format;
@@ -48,6 +51,8 @@ The interface is in Spanish.
 
 ## Requirements
 
+You need all three:
+
 - A MediaTek phone with `/vendor/bin/md_monitor` and `/vendor/bin/md_monitor_ctrl`.
 - 64-bit Android 10 or later, with root available from `adb`.
 - A SIM with LTE coverage.
@@ -61,8 +66,17 @@ open an issue with the result: it is the most useful help you can give the proje
 
 ## Install
 
-1. `adb install rayhunter-mtk-0.2.1.apk`
-2. With the phone connected, start the root bridge: `tools/start-bridge.sh`
+The [v0.2.1 release](https://github.com/Glitchboi-sudo/rayhunter-mtk/releases/tag/v0.2.1) ships the APK and
+`SHA256SUMS`. The bridge script lives in the repository, not in the release.
+
+1. Download `rayhunter-mtk-0.2.1.apk` and `SHA256SUMS`, check the checksum (`sha256sum -c SHA256SUMS`) and
+   install the APK: `adb install rayhunter-mtk-0.2.1.apk`
+2. With the phone connected, download the bridge script and run it:
+
+       curl -fsSLO https://raw.githubusercontent.com/Glitchboi-sudo/rayhunter-mtk/main/tools/start-bridge.sh
+       sh start-bridge.sh
+
+   You can also clone the repository and run `tools/start-bridge.sh`.
 3. Open Rayhunter MTK and tap **Empezar a vigilar** (start watching). Listening begins after about 10 seconds.
 
 Repeat step 2 after every reboot and every app update. It uses AOSP's `su 0 command` syntax. With Magisk
@@ -78,6 +92,7 @@ An alert is a hint, not proof; low ones are usually false positives. Keep the re
 
 ## Limits
 
+- Mobile data must be on: on Wi-Fi the modem sleeps and the app wakes it with minimal traffic.
 - LTE only. It detects nothing on 2G, 3G or standalone 5G.
 - No alerts does not mean no IMSI catcher is nearby.
 - Never tested against a real IMSI catcher. The IMSI request and null cipher detectors were checked with
@@ -89,8 +104,7 @@ An alert is a hint, not proof; low ones are usually false positives. Keep the re
 
 Recordings may contain SIM and phone identifiers and the towers you were near. Do not attach them to
 public issues. The app does not send your data unless you set up ntfy or WebDAV. To keep the modem awake
-while on cellular data it looks up `example.com` over DNS, so mobile data must be on; you can turn that
-off. Details in [PRIVACY.md](PRIVACY.md).
+it looks up `example.com` over DNS; you can turn that off. Details in [PRIVACY.md](PRIVACY.md).
 
 ## Build
 
@@ -100,7 +114,14 @@ On Linux x86_64 with JDK 17, `git`, `curl`, `unzip` and a C compiler:
     ./build-native.sh          # Rust engine; first run fetches Rayhunter and takes about 3 minutes
     ./build-apk.sh             # creates rayhunter-mtk.apk
 
-The APK is signed with your own key, created in `~/.config/rayhunter-mtk/signing.p12`.
+The APK is signed with your own key, created in `~/.config/rayhunter-mtk/signing.p12`. Android does not
+update an app signed with another key: if you had the published APK installed, uninstall it first.
+
+The engine tests (`tools/test.sh`) do not need the 4 GB toolchain: they use `cargo` from
+`~/.local/share/rayhunter-mtk-toolchain` if present, otherwise the system one (CI uses Rust 1.98.0). The
+script fetches Rayhunter with `git` on first run. Internals: [docs/como-funciona.md](docs/como-funciona.md)
+(in Spanish). To contribute: [CONTRIBUTING.md](CONTRIBUTING.md). To report a security issue:
+[SECURITY.md](SECURITY.md).
 
 ## License and credits
 

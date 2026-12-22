@@ -22,6 +22,14 @@ UID de quien se conecta y solo atiende a esta app. Al empezar una sesión:
 
 Al terminar cierra la sesión y apaga el servicio, salvo que `persist.vendor.mdmmonitor` esté activa.
 
+## Confianza en el puente
+
+El puente escucha en el socket abstracto `mx.rayhunter.mtk.bridge` y solo atiende al UID de esta app
+(`RootBridge.java:64-66`). La app no autentica al puente: si otra app instalada en el teléfono abre antes
+ese nombre de socket, la app se conectaría a ella y recibiría lecturas falsas (el puente legítimo no
+podría iniciarse mientras el nombre esté ocupado). Hace falta una app maliciosa ya instalada en el
+teléfono; el puente no envía datos fuera del teléfono. Es una limitación conocida.
+
 | ID | Canal | ID | Canal |
 |---|---|---|---|
 | 700 | BCCH-BCH (MIB) | 705 | UL-CCCH |

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentación de Rayhunter (EFF)
+    url: https://efforg.github.io/rayhunter/
+    about: Cómo funciona Rayhunter y cómo interpretar una alerta.
+  - name: Aviso de seguridad
+    url: https://github.com/Glitchboi-sudo/rayhunter-mtk/security/advisories/new
+    about: Reporta vulnerabilidades en privado. No abras un issue público con vulnerabilidades ni adjuntes grabaciones reales (ver SECURITY.md).
