@@ -16,6 +16,11 @@ fn main() {
         }
         let u = |i: usize| u32::from_be_bytes(f[i..i + 4].try_into().unwrap());
         let ms = u64::from_be_bytes(f[1..9].try_into().unwrap());
-        println!("{} pci={} {}", u(17) as i32, u(21) as i32, s.process(ms, u(9), u(13), u(17) as i32, &f[25..]));
+        println!(
+            "{} pci={} {}",
+            u(17) as i32,
+            u(21) as i32,
+            s.process(ms, u(9), u(13), u(17) as i32, &f[25..])
+        );
     }
 }

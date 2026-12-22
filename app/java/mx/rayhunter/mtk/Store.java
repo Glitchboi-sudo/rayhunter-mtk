@@ -81,6 +81,7 @@ final class Store {
     }
 
     static File zip(Context c, String name) throws IOException {
+        if (!name.matches("[0-9_-]+")) throw new IllegalArgumentException("nombre");
         File out = new File(c.getCacheDir(), name + ".zip");
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(out))) {
             for (String p : PARTS) {

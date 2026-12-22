@@ -183,7 +183,7 @@ public final class MainActivity extends Activity {
                 String to;
                 switch (arg) {
                     case "docs": to = "https://efforg.github.io/rayhunter/"; break;
-                    case "issues": to = "https://github.com/EFForg/rayhunter/issues"; break;
+                    case "issues": to = "https://github.com/Glitchboi-sudo/rayhunter-mtk/issues"; break;
                     case "donate": to = "https://eff.org/donate-rayhunter"; break;
                     case "release": to = "https://github.com/EFForg/rayhunter/releases/latest"; break;
                     case "wifi": startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); return true;
