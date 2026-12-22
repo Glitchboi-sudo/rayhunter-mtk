@@ -16,6 +16,9 @@
 - README en español e inglés: badge de CI, instalación a partir de la release v0.2.1 (descargando el script
   del puente del repositorio) y paridad entre ambos idiomas.
 - `docs/como-funciona.md`: apartado sobre la confianza en el puente root.
+- `tools/rayhunter-bridge.rc` y `tools/rayhunter-bridge.sh`: servicio init opcional para que el puente
+  root arranque solo en cada reinicio en una imagen con root donde el `su -c` de la app no funciona
+  (probado en la imagen de laboratorio de la Clip Total 3); el README explica instalación y límites.
 - `CHANGELOG.md`: fechas de las versiones publicadas.
 
 ## 0.2.1 — 2026-12-22

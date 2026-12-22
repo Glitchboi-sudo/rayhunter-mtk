@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# /system/etc/init/rayhunter-bridge.rc -- Rayhunter MTK root bridge started at boot (lab image)
+# 0644 root:root u:object_r:system_file:s0.
+#
+# Runs rayhunter-bridge.sh once boot completes: it waits for the mx.rayhunter.mtk app, finds its
+# base.apk (CLASSPATH) and runs RootBridge in u:r:su:s0 (lab domain, permissive). No oneshot: init
+# restarts the bridge if it dies. The app still tries `su -c` when it does not find the bridge, but
+# on this AOSP image `su -c` fails (it wants `su 0 ...`): with this service the socket
+# `mx.rayhunter.mtk.bridge` is already there and HunterService connects directly (ESCUCHANDO).
+
+service rayhunter-bridge /system/bin/sh /system/etc/rayhunter-bridge.sh
+    class late_start
+    user root
+    group root
+    seclabel u:r:su:s0
+    disabled
+
+on property:sys.boot_completed=1
+    start rayhunter-bridge

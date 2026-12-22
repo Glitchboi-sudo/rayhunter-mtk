@@ -85,6 +85,26 @@ or KernelSU the app tries to start the bridge itself, which is untested.
 To check that it works, enable the *Prueba* (test) detector, start watching, and toggle airplane mode.
 You should get one low alert per tower. Disable it afterwards.
 
+### Starting the bridge at boot (optional, custom image only)
+
+On a rooted image whose AOSP `su` requires `su 0 command` (the app's `su -c` fails), the bridge can
+start on every reboot from an init service. Two files, meant for a lab image (permissive SELinux
+domain `u:r:su:s0`), kept in `tools/`:
+
+- `rayhunter-bridge.rc` → `/system/etc/init/rayhunter-bridge.rc` (0644): service `rayhunter-bridge`,
+  `class late_start`, `user root`, `seclabel u:r:su:s0`, `disabled`, and
+  `on property:sys.boot_completed=1 → start`.
+- `rayhunter-bridge.sh` → `/system/etc/rayhunter-bridge.sh` (0755): waits up to ~180 s for
+  `pm path mx.rayhunter.mtk` to return an existing APK, yields if a socket `mx.rayhunter.mtk.bridge`
+  is already listening, and runs `CLASSPATH=<base.apk> exec app_process /system/bin
+  --nice-name=rayhunter-bridge mx.rayhunter.mtk.RootBridge daemon`.
+
+The bridge then stays idle from boot (it does not power `md_monitor` until the app connects) and in
+the app you only press **Empezar a vigilar**: no PC, no `adb`. On Magisk or KernelSU phones this is
+not needed: the app launches the bridge with its own `su` (untested). The `u:r:su:s0` domain and the
+SELinux rules belong to that lab image; on another one adjust the policy or install it through a
+module/overlay.
+
 ## If you get an alert
 
 An alert is a hint, not proof; low ones are usually false positives. Keep the recording and read

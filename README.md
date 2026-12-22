@@ -84,6 +84,25 @@ de AOSP. Con Magisk o KernelSU la app intenta iniciar el puente sola, pero eso n
 **Comprueba que funciona:** activa el detector *Prueba*, empieza a vigilar, y enciende y apaga el modo
 avión. Debe llegar una alerta baja por cada antena. Después apágalo.
 
+### Arranque automático del puente (opcional, solo imagen propia)
+
+En una imagen con root donde el `su` de AOSP exige `su 0 comando` (el `su -c` de la app falla), el
+puente puede arrancar solo en cada reinicio con un servicio init. Son dos archivos, pensados para una
+imagen de laboratorio (dominio SELinux permisivo `u:r:su:s0`); van en `tools/`:
+
+- `rayhunter-bridge.rc` → `/system/etc/init/rayhunter-bridge.rc` (0644): servicio `rayhunter-bridge`,
+  `class late_start`, `user root`, `seclabel u:r:su:s0`, `disabled`, y
+  `on property:sys.boot_completed=1 → start`.
+- `rayhunter-bridge.sh` → `/system/etc/rayhunter-bridge.sh` (0755): espera hasta ~180 s a que
+  `pm path mx.rayhunter.mtk` dé un APK existente, cede si ya hay un socket `mx.rayhunter.mtk.bridge`
+  escuchando, y ejecuta `CLASSPATH=<base.apk> exec app_process /system/bin --nice-name=rayhunter-bridge
+  mx.rayhunter.mtk.RootBridge daemon`.
+
+El puente queda ocioso desde el arranque (no enciende `md_monitor` hasta que la app conecta) y en la
+app basta **Empezar a vigilar**: sin PC ni `adb`. En teléfonos con Magisk o KernelSU no hace falta: la
+app lanza el puente con su propio `su` (sin probar). El dominio `u:r:su:s0` y las reglas de SELinux
+son los de la imagen de laboratorio; en otra, ajusta la política o instálalo con un módulo/overlay.
+
 ## Si aparece una alerta
 
 Una alerta es un indicio, no una prueba. Las de nivel bajo suelen ser falsos positivos. Conserva la
