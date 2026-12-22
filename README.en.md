@@ -1,0 +1,109 @@
+# Rayhunter MTK
+
+[Español](README.md) · [GPL-3.0 license](LICENSE) · [Changelog](CHANGELOG.md)
+
+Detect fake cell towers (IMSI catchers) on a rooted MediaTek phone while still using it as a phone.
+**Based on the EFF's [Rayhunter](https://github.com/EFForg/rayhunter).**
+
+> Independent project. Not made, endorsed or maintained by the EFF or MediaTek.
+
+| Watch | Antenna | Alert | Recordings | Detectors |
+|---|---|---|---|---|
+| ![Scope with antennas](docs/img/vigilar.png) | ![Antenna details](docs/img/antena.png) | ![Null cipher alert](docs/img/alerta.png) | ![History](docs/img/grabaciones.png) | ![Detector list](docs/img/detectores.png) |
+
+Screenshots use made-up data.
+
+## Based on the EFF's Rayhunter
+
+[Rayhunter](https://github.com/EFForg/rayhunter) is the Electronic Frontier Foundation's tool for detecting
+IMSI catchers. It targets Qualcomm modems, where it reads `/dev/diag` from a mobile hotspot. Rayhunter MTK
+takes its detection engine and brings it to rooted MediaTek phones, where LTE signalling comes from the
+vendor's `md_monitor` service.
+
+Reused from Rayhunter at the pinned revision `e9332b3` (version 0.13.0, GPL-3.0):
+
+- the detectors and their alerting logic;
+- the RRC and NAS decoders, and the NDJSON report format;
+- the `orca.gif` and `eff.png` graphics from its interface.
+
+Specific to this project: the root bridge over `md_monitor`, live capture, the native Rust engine that wraps
+messages in GSMTAP/PCAP, and the Android app. See [docs/como-funciona.md](docs/como-funciona.md) for the
+internals (in Spanish) and [THIRD_PARTY.md](THIRD_PARTY.md) for the exact provenance.
+
+The EFF does not take part in this project or endorse it. "EFF" and its logo belong to the Electronic
+Frontier Foundation and appear here because Rayhunter shows that indicator in its interface.
+
+## What it does
+
+- Reads the live LTE signalling (RRC and NAS) between the modem and the tower.
+- Runs it through Rayhunter 0.13.0's 9 detectors and notifies you.
+- Saves each session as PCAP, for Wireshark, and as an NDJSON report in Rayhunter's format.
+- Tap an antenna for its details: signal chart, encryption, identity, shared networks, frequencies,
+  activity, alerts and neighbours.
+- Lets you set detectors, ntfy, WebDAV, location, minimum free space and indicators in the app.
+
+It does not modify the modem, the boot process or any partition.
+
+The interface is in Spanish.
+
+## Requirements
+
+- A MediaTek phone with `/vendor/bin/md_monitor` and `/vendor/bin/md_monitor_ctrl`.
+- 64-bit Android 10 or later, with root available from `adb`.
+- A SIM with LTE coverage.
+
+To check that your phone has them:
+
+    adb shell ls /vendor/bin/md_monitor /vendor/bin/md_monitor_ctrl
+
+**Only tested on a Kozen K1352 (MT6768, Android 15 AOSP).** Other models may not work. If you test it,
+open an issue with the result: it is the most useful help you can give the project.
+
+## Install
+
+1. `adb install rayhunter-mtk-0.2.1.apk`
+2. With the phone connected, start the root bridge: `tools/start-bridge.sh`
+3. Open Rayhunter MTK and tap **Empezar a vigilar** (start watching). Listening begins after about 10 seconds.
+
+Repeat step 2 after every reboot and every app update. It uses AOSP's `su 0 command` syntax. With Magisk
+or KernelSU the app tries to start the bridge itself, which is untested.
+
+To check that it works, enable the *Prueba* (test) detector, start watching, and toggle airplane mode.
+You should get one low alert per tower. Disable it afterwards.
+
+## If you get an alert
+
+An alert is a hint, not proof; low ones are usually false positives. Keep the recording and read
+[Rayhunter's documentation](https://efforg.github.io/rayhunter/) to interpret it.
+
+## Limits
+
+- LTE only. It detects nothing on 2G, 3G or standalone 5G.
+- No alerts does not mean no IMSI catcher is nearby.
+- Never tested against a real IMSI catcher. The IMSI request and null cipher detectors were checked with
+  crafted messages.
+- Battery use and sessions of many hours have not been measured.
+- Uninstalling the app deletes the recordings.
+
+## Privacy
+
+Recordings may contain SIM and phone identifiers and the towers you were near. Do not attach them to
+public issues. The app does not send your data unless you set up ntfy or WebDAV. To keep the modem awake
+while on cellular data it looks up `example.com` over DNS, so mobile data must be on; you can turn that
+off. Details in [PRIVACY.md](PRIVACY.md).
+
+## Build
+
+On Linux x86_64 with JDK 17, `git`, `curl`, `unzip` and a C compiler:
+
+    tools/setup-toolchain.sh   # once; about 4 GB in ~/.local/share/rayhunter-mtk-toolchain
+    ./build-native.sh          # Rust engine; first run fetches Rayhunter and takes about 3 minutes
+    ./build-apk.sh             # creates rayhunter-mtk.apk
+
+The APK is signed with your own key, created in `~/.config/rayhunter-mtk/signing.p12`.
+
+## License and credits
+
+[GPL-3.0](LICENSE), like Rayhunter. Credits and the exact scope of what is reused are in
+[THIRD_PARTY.md](THIRD_PARTY.md). Use it only to observe your own phone, and follow your local laws. No
+warranty.

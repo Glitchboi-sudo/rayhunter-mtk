@@ -1,0 +1,11 @@
+build/
+app/lib/
+native/target/
+third_party/
+release/
+*.apk
+*.idsig
+*.pcap
+*.ndjson
+*.p12
+*.jks
