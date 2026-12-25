@@ -212,9 +212,12 @@ public final class MainActivity extends Activity {
             case "checkUpdate": return Net.checkUpdate(a);
             case "system": return system();
             case "log": return Journal.read(a);
-            case "permissions": return new JSONObject().put("overlay", Settings.canDrawOverlays(a)).put("location", HunterService.canLocate(a));
+            case "permissions": return new JSONObject().put("overlay", Settings.canDrawOverlays(a)).put("location", HunterService.canLocate(a))
+                    .put("phone", HunterService.canReadPhone(a));
             case "ask":
                 if (arg.equals("overlay")) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                else if (arg.equals("phone"))
+                    runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE}, 3));
                 else runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 2));
                 return true;
             case "open": {

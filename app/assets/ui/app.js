@@ -149,7 +149,9 @@ const Watch = {
       return [h('h2', {}, 'Tu antena'), h('div', { className: 'panel' }, h('button', { className: 'cell', 'aria-label': 'Ver todos los datos de tu antena', onclick: () => Antenna.open(c.earfcn + '/' + c.pci) }, h('div', {}, h('b', {}, s.operator || 'Operador desconocido'),
         h('p', { className: 'small muted' }, b.name + (b.mhz ? ', ' + b.mhz + ' MHz' : ''))), h('div', { className: 'dbm' }, s.signal == null ? 'Sin dato' : s.signal, s.signal != null && h('span', {}, ' dBm')),
         h('div', { className: 'bar' }, h('i', { style: 'width:' + q + '%' }))),
-        h('div', { className: 'facts' }, fact('Red', c.plmn), fact('Zona (TAC)', c.tac), fact('PCI', c.pci), fact('Estación', c.cid == null ? null : (c.cid >>> 8) + '-' + (c.cid & 255)),
+        h('div', { className: 'facts' }, fact('Red', c.plmn || (c.mcc && c.mnc ? c.mcc + '-' + c.mnc : null)), fact('Registro', c.regState == null ? null : (REG_STATES[c.regState] || c.regState)),
+          fact('RAT', c.rat), fact('RSSI', c.rssi == null ? null : c.rssi + ' dBm'), fact('Zona (TAC)', c.tac), fact('PCI', c.pci),
+          fact('Estación', c.enodeb != null ? c.enodeb + '-' + (c.sector != null ? c.sector : (c.cid & 255)) : c.cid == null ? null : (c.cid >>> 8) + '-' + (c.cid & 255)),
           fact('Analizados', s.messages - s.undecoded), fact('Sin decodificar', s.undecoded)),
         h('button', { className: 'item', style: 'border-top:1px solid var(--line)', onclick: () => Antenna.open(c.earfcn + '/' + c.pci) }, h('div', {}, h('p', { className: 't' }, 'Ver todos los datos')), chevron()))];
     });
@@ -185,10 +187,17 @@ const Antenna = {
         ['Integridad', named(INTEGRITY, c.integrity), 'Impide que alteren los mensajes de control.'],
         ['Acceso restringido', yes(c.barred), c.barred ? 'La antena pide que los teléfonos no se conecten a ella.' : 'Acepta teléfonos con normalidad.'],
         ['Grupo cerrado', yes(c.closed), 'Una antena de grupo cerrado solo admite a ciertos usuarios.']],
-      who: [['Operador', c.operator], ['Red (MCC-MNC)', c.plmn], ['Redes que comparte', c.plmns && c.plmns.length > 1 ? c.plmns.join(', ') : null, 'Varios operadores usan esta misma antena.'],
-        ['Identidad (CID)', c.cid], ['Estación (eNB)', c.cid == null ? null : c.cid >>> 8, 'La torre. Varias antenas pueden pertenecer a la misma.'], ['Sector', c.cid == null ? null : c.cid & 255, 'La cara de la torre que te atiende.'],
-        ['Zona (TAC)', c.tac, 'Grupo de antenas donde la red te busca.'], ['PCI', c.pci, 'Código corto que la distingue de sus vecinas.']],
-      radio: [['Banda', b.name + (c.band && 'B' + c.band !== b.name ? ' (anuncia B' + c.band + ')' : '')], ['Bajada', b.mhz && b.mhz + ' MHz', 'De la antena a tu teléfono.'], ['Subida', b.up ? b.up + ' MHz' : null, 'De tu teléfono a la antena.'],
+      who: [['Operador', c.operator], ['Red (MCC-MNC)', c.plmn], ['MCC', c.mcc, 'País (módem).'], ['MNC', c.mnc, 'Operador (módem).'],
+        ['Redes que comparte', c.plmns && c.plmns.length > 1 ? c.plmns.join(', ') : null, 'Varios operadores usan esta misma antena.'],
+        ['Identidad (CID)', c.cid], ['Estación (eNB)', c.enodeb != null ? c.enodeb : c.cid == null ? null : c.cid >>> 8, 'La torre. Varias antenas pueden pertenecer a la misma.'],
+        ['Sector', c.sector != null ? c.sector : c.cid == null ? null : c.cid & 255, 'La cara de la torre que te atiende.'],
+        ['Zona (TAC)', c.tac, 'Grupo de antenas donde la red te busca.'], ['PCI', c.pci, 'Código corto que la distingue de sus vecinas.'],
+        ['Estado de registro', c.regState == null ? null : (REG_STATES[c.regState] || c.regState), 'Como CEREG en wardriving: 1 local, 5 roaming, 2 buscando…']],
+      radio: [['Tecnología (RAT)', c.rat], ['Tipo de celda', c.cellType ? CELL_TYPES[c.cellType] || c.cellType : null],
+        ['Banda', b.name + (c.band && 'B' + c.band !== b.name ? ' (anuncia B' + c.band + ')' : '')], ['Banda (nº)', c.band],
+        ['Bajada', (c.dlMhz != null ? c.dlMhz : b.mhz) && (c.dlMhz != null ? c.dlMhz : b.mhz) + ' MHz', 'De la antena a tu teléfono.'],
+        ['Subida', (c.ulMhz != null ? c.ulMhz : b.up) && (c.ulMhz != null ? c.ulMhz : b.up) + ' MHz', 'De tu teléfono a la antena.'],
+        ['RSSI', c.rssi == null ? null : c.rssi + ' dBm', 'Potencia total recibida (módem).'],
         ['Ancho de banda', c.bandwidth && c.bandwidth + ' MHz', 'Cuanto más ancho, más velocidad posible.'], ['Modo', c.tdd == null ? null : c.tdd ? 'TDD' : 'FDD', c.tdd ? 'Sube y baja por turnos en la misma frecuencia.' : 'Sube y baja en frecuencias distintas.'],
         ['EARFCN', c.earfcn, 'Número exacto del canal.'], ['Señal mínima', c.minimum == null ? null : c.minimum + ' dBm', 'Por debajo de esto el teléfono no la elige.'],
         ['Potencia máxima permitida', c.power == null ? null : c.power + ' dBm', 'Tope que impone a tu teléfono.'], ['Bloques que anuncia', c.sibs && 'SIB ' + c.sibs.join(', '), 'Información que publica. Una antena falsa suele anunciar pocos.']],
@@ -208,7 +217,7 @@ const Antenna = {
         c.cipher === 0 && chip('Sin cifrar', '--bad'), c.cipher > 0 && chip('Cifrada', '--ok'), c.barred && chip('Acceso restringido', '--warn'), c.marked && chip('Marcada', '--warn'))]);
     const meters = c.advance == null ? null : Math.round(c.advance * 78.12);
     block(this.keys, 'aSignal', [c.signal, c.rsrq, c.sinr, c.cqi, meters], () => { const f = (k, v, u, s) => v == null ? null : h('div', {}, h('span', {}, k), h('strong', {}, v + u), h('p', { className: 's' }, s));
-      const l = [f('Potencia (RSRP)', c.signal, ' dBm', word), f('Calidad (RSRQ)', c.rsrq, ' dB', c.rsrq >= -10 ? 'Buena' : c.rsrq >= -15 ? 'Regular' : 'Mala'), f('Señal a ruido', c.sinr, ' dB', c.sinr >= 13 ? 'Buena' : c.sinr >= 0 ? 'Regular' : 'Mala'),
+      const l = [f('RSSI', c.rssi, ' dBm', 'Total recibido'), f('Potencia (RSRP)', c.signal ?? c.rsrp, ' dBm', word), f('Calidad (RSRQ)', c.rsrq, ' dB', c.rsrq >= -10 ? 'Buena' : c.rsrq >= -15 ? 'Regular' : 'Mala'), f('Señal a ruido', c.sinr, ' dB', c.sinr >= 13 ? 'Buena' : c.sinr >= 0 ? 'Regular' : 'Mala'),
         f('Canal (CQI)', c.cqi, ' de 15', 'Lo que tu teléfono reporta'), f('Distancia', meters, ' m', 'Estimada por el retardo')].filter(Boolean); return l.length ? [h('h2', {}, me ? 'Señal ahora' : 'Última señal'), h('div', { className: 'panel' }, h('div', { className: 'facts four', style: 'border:0' }, l))] : null; });
     block(this.keys, 'aAlerts', alerts, () => alerts.length ? [h('h2', {}, 'Alertas en esta antena'), h('div', { className: 'panel' }, alerts.slice(0, 20).map(a => alertCard(a.key, a.level, a.message, a.time)))] : null);
     kv('aSafe', 'Seguridad', r.safe); kv('aWho', 'Identidad', r.who); kv('aRadio', 'Radio', r.radio); kv('aUse', 'Actividad', r.use);
@@ -366,7 +375,8 @@ const Settings = {
         toggle('Modo para daltonismo', 'Azul en lugar de verde', c.colorblind_mode, async v => { const ok = await App.save(x => { x.colorblind_mode = v; }); App.theme(); return ok; }),
         toggle('Doble toque al botón de encendido', 'Empieza una grabación nueva mientras vigilas. Si tu teléfono abre la cámara con ese gesto, desactívalo en Android.', c.key_input_mode === 1, v => App.save(x => { x.key_input_mode = v ? 1 : 0; }))),
       h('h2', {}, 'Vigilancia'), panel(
-        pick('Despertar LTE', 'wake_lte_secs', [[60, 'Tras 1 minuto en silencio'], [300, 'Tras 5 minutos en silencio'], [0, 'Nunca']], 'Con Wi-Fi el módem duerme y no hay nada que analizar. Esto hace una consulta DNS mínima por datos móviles para que vuelva a hablar con la antena.')),
+        pick('Despertar LTE', 'wake_lte_secs', [[60, 'Tras 1 minuto en silencio'], [300, 'Tras 5 minutos en silencio'], [0, 'Nunca']], 'Con Wi-Fi el módem duerme y no hay nada que analizar. Esto hace una consulta DNS mínima por datos móviles para que vuelva a hablar con la antena.'),
+        !perm.phone && link('Permiso de teléfono', 'MCC, RSSI, registro y vecinas del módem (como AT+CPSI/CEREG)', () => App.run(App.call('ask', 'phone')), 'Pedir')),
       h('h2', {}, 'Avisos por ntfy'), panel(
         text('Dirección', () => c.ntfy_url, (x, v) => { x.ntfy_url = v; }, { hint: 'https://ntfy.sh/mi-tema', type: 'url', redo: true, help: plain(c.ntfy_url) || 'Este teléfono siempre te avisa. Con ntfy los avisos llegan también a otros. Quien conozca la dirección podrá leerlos.' }),
         c.ntfy_url && [kind('Warning', 'Alertas'), kind('LowBattery', 'Batería baja', 'Al llegar al 10 % mientras vigilas'), kind('Update', 'Versiones nuevas'),

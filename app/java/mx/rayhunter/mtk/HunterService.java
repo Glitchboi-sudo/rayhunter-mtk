@@ -209,8 +209,11 @@ public final class HunterService extends Service {
                 if (l.getRsrp() != Integer.MAX_VALUE) lte = l;
             synchronized (HunterService.class) {
                 signal = lte == null ? Integer.MIN_VALUE : lte.getRsrp();
-                try { if (cell.has("pci") && phase == Phase.LISTENING) measured(lte, t.getNetworkOperatorName()); }
-                catch (JSONException e) { throw new IllegalStateException(e); }
+                try {
+                    if (cell.has("pci") && phase == Phase.LISTENING) measured(lte, t.getNetworkOperatorName());
+                    if (phase == Phase.LISTENING && canReadPhone(HunterService.this))
+                        CellEnrich.merge(t, cells, System.currentTimeMillis());
+                } catch (JSONException e) { throw new IllegalStateException(e); }
             }
             wakeLte();
             synchronized (recorder) { if (handle != 0) save(false); } // keeps the summary right if we get killed
@@ -494,6 +497,10 @@ public final class HunterService extends Service {
 
     static boolean canLocate(Context c) {
         return c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    static boolean canReadPhone(Context c) {
+        return c.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void startGps() {
