@@ -30,3 +30,14 @@ function band(earfcn) {
 const CIPHERS = ['Sin cifrar (EEA0)', 'SNOW 3G (EEA1)', 'AES (EEA2)', 'ZUC (EEA3)'];
 const INTEGRITY = ['Ninguna (EIA0)', 'SNOW 3G (EIA1)', 'AES (EIA2)', 'ZUC (EIA3)'];
 const quality = dbm => dbm == null ? ['Sin dato', '--idle'] : dbm >= -85 ? ['Excelente', '--ok'] : dbm >= -100 ? ['Buena', '--ok'] : dbm >= -110 ? ['Regular', '--warn'] : ['Débil', '--bad'];
+
+/* CEREG-style registration (from Telephony, igual que LilyGO Estado). */
+const REG_STATES = {
+  0: 'No registrado',
+  1: 'Registrado (local)',
+  2: 'Buscando red',
+  3: 'Registro rechazado',
+  4: 'Desconocido',
+  5: 'Roaming',
+};
+const CELL_TYPES = { serving: 'Servidora', neighbor: 'Vecina (scan)' };

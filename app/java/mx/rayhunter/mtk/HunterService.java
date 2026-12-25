@@ -78,6 +78,7 @@ public final class HunterService extends Service {
     /** Signal over time by antenna: pairs of milliseconds and dBm. */
     private static final Map<String, ArrayDeque<long[]>> history = new HashMap<>();
     private static final ArrayDeque<JSONObject> alerts = new ArrayDeque<>(), recent = new ArrayDeque<>();
+    private static Double lastLat, lastLon;
     private static HunterService live;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -107,6 +108,11 @@ public final class HunterService extends Service {
                 .put("messages", messages).put("undecoded", undecoded).put("startedAt", startedAt).put("lastMessageAt", lastMessageAt)
                 .put("worst", worst).put("signal", signal == Integer.MIN_VALUE ? JSONObject.NULL : signal)
                 .put("cell", new JSONObject(cell.toString())).put("cells", c).put("alerts", a).put("recent", r).put("seq", seq);
+    }
+
+    static synchronized JSONObject cellSnapshot(String key) throws JSONException {
+        JSONObject c = cells.get(key);
+        return c == null ? new JSONObject() : new JSONObject(c.toString());
     }
 
     static synchronized JSONArray history(String key) {
@@ -203,8 +209,11 @@ public final class HunterService extends Service {
                 if (l.getRsrp() != Integer.MAX_VALUE) lte = l;
             synchronized (HunterService.class) {
                 signal = lte == null ? Integer.MIN_VALUE : lte.getRsrp();
-                try { if (cell.has("pci") && phase == Phase.LISTENING) measured(lte, t.getNetworkOperatorName()); }
-                catch (JSONException e) { throw new IllegalStateException(e); }
+                try {
+                    if (cell.has("pci") && phase == Phase.LISTENING) measured(lte, t.getNetworkOperatorName());
+                    if (phase == Phase.LISTENING && canReadPhone(HunterService.this))
+                        CellEnrich.merge(t, cells, System.currentTimeMillis());
+                } catch (JSONException e) { throw new IllegalStateException(e); }
             }
             wakeLte();
             synchronized (recorder) { if (handle != 0) save(false); } // keeps the summary right if we get killed
@@ -442,6 +451,13 @@ public final class HunterService extends Service {
             String title = "Alerta " + level(e.getString("level")) + ": " + e.getString("detector");
             raise(this, 3, title, e.getString("message"));
             Net.ntfy(this, "Warning", title + "\n" + e.getString("message"));
+            try {
+                synchronized (HunterService.class) {
+                    Marks.onAlert(this, e, cell, recording, lastLat, lastLon);
+                }
+            } catch (IOException | JSONException ex) {
+                Journal.add(this, "Marcado: " + ex.getMessage());
+            }
         }
         if (first || !raised.isEmpty()) main.post(this::paint);
     }
@@ -483,6 +499,10 @@ public final class HunterService extends Service {
         return c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
+    static boolean canReadPhone(Context c) {
+        return c.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
+    }
+
     private void startGps() {
         stopGps();
         if (Config.get(this).optInt("gps_mode") != Config.GPS_PHONE || !canLocate(this)) return;
@@ -505,6 +525,7 @@ public final class HunterService extends Service {
     /** Same record as Rayhunter's GPS file. */
     private void position(double lat, double lon) {
         if (Double.isNaN(lat) || Double.isNaN(lon)) return; // fixed coordinates not filled in yet
+        synchronized (HunterService.class) { lastLat = lat; lastLon = lon; }
         synchronized (recorder) {
             String name = recordingName();
             if (handle == 0 || name == null) return;
