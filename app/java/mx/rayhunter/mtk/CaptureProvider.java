@@ -17,13 +17,20 @@ public final class CaptureProvider extends ContentProvider {
     static Uri uri(File f) { return Uri.parse("content://mx.rayhunter.mtk.captures/" + f.getName()); }
 
     static String mime(String name) {
-        return name.endsWith(".zip") ? "application/zip" : name.endsWith(".pcap") ? "application/vnd.tcpdump.pcap" : "application/x-ndjson";
+        if (name.endsWith(".zip")) return "application/zip";
+        if (name.endsWith(".pcap")) return "application/vnd.tcpdump.pcap";
+        if (name.endsWith(".json")) return "application/json";
+        return "application/x-ndjson";
     }
 
     private File file(Uri u) throws FileNotFoundException {
         String n = u.getLastPathSegment();
-        if (n == null || !n.matches("[0-9_-]+\\.(pcap|ndjson|zip)")) throw new FileNotFoundException();
-        return new File(n.endsWith(".zip") ? getContext().getCacheDir() : Store.dir(getContext()), n);
+        if (n == null) throw new FileNotFoundException();
+        File dir = getContext().getCacheDir();
+        if (n.endsWith(".pcap") || n.endsWith(".ndjson") || n.equals(Marks.CANONICAL)
+                || n.matches("marks-export(-latest|-[0-9_-]+)?\\.json")) dir = Store.dir(getContext());
+        else if (!n.matches("[0-9_-]+\\.(pcap|ndjson|zip)")) throw new FileNotFoundException();
+        return new File(dir, n);
     }
 
     @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException {

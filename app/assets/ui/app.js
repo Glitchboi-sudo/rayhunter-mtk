@@ -16,6 +16,7 @@ const PATHS = {
   watch: 'M12 12h.01M8.5 15.5a5 5 0 0 1 0-7M15.500 8.500a5 5 0 0 1 0 7M5.600 18.400a9 9 0 0 1 0-12.800M18.400 5.600a9 9 0 0 1 0 12.800',
   list: 'M4 6h16M4 12h16M4 18h10', radar: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', back: 'M15 5l-7 7 7 7', next: 'M9 6l6 6-6 6',
+  pin: 'M16 3v4l-4 4v7l-4 2v1h12v-1l-4-2v-7l-4-4V3z',
 };
 function icon(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -68,9 +69,9 @@ const App = {
   },
   go(tab, keep) {
     const top = keep ? $('view').scrollTop : 0; this.tab = tab;
-    $('tabs').replaceChildren(...[['watch', 'Vigilar', 'watch'], ['recordings', 'Grabaciones', 'list'], ['detectors', 'Detectores', 'radar'], ['settings', 'Ajustes', 'gear']]
+    $('tabs').replaceChildren(...[['watch', 'Vigilar', 'watch'], ['marks', 'Marcados', 'pin'], ['recordings', 'Grabaciones', 'list'], ['detectors', 'Detectores', 'radar'], ['settings', 'Ajustes', 'gear']]
       .map(([id, name, i]) => h('button', { 'aria-current': id === tab ? 'page' : null, onclick: () => this.go(id) }, icon(i), h('span', {}, name))));
-    Promise.resolve({ watch: Watch, recordings: Recordings, detectors: Detectors, settings: Settings }[tab].show()).then(() => { $('view').scrollTop = top; }, e => this.toast(e.message));
+    Promise.resolve({ watch: Watch, marks: Marked, recordings: Recordings, detectors: Detectors, settings: Settings }[tab].show()).then(() => { $('view').scrollTop = top; }, e => this.toast(e.message));
   },
   async save(change) {
     const before = JSON.stringify(this.cfg); change(this.cfg);
@@ -154,7 +155,7 @@ const Watch = {
     });
     const others = s.cells.filter(x => !(x.pci === c.pci && x.earfcn === c.earfcn)).reverse();
     this.block('seen', others.map(x => [x.pci, x.earfcn, x.last]), () => others.length ? [h('h2', {}, 'Otras antenas que usaste'), h('div', { className: 'panel' }, others.slice(0, 12).map(x =>
-      h('button', { className: 'item', onclick: () => Antenna.open(x.earfcn + '/' + x.pci) }, h('div', {}, h('p', { className: 't' }, band(x.earfcn).name + ', PCI ' + x.pci), h('p', { className: 's' }, x.cid == null ? 'Identidad no recibida' : 'Estación ' + (x.cid >>> 8) + '-' + (x.cid & 255) + ', red ' + x.plmn)),
+      h('button', { className: 'item', onclick: () => Antenna.open(x.earfcn + '/' + x.pci) }, h('div', {}, h('p', { className: 't' }, band(x.earfcn).name + ', PCI ' + x.pci + (x.marked ? ' · Marcada' : '')), h('p', { className: 's' }, x.cid == null ? 'Identidad no recibida' : 'Estación ' + (x.cid >>> 8) + '-' + (x.cid & 255) + ', red ' + x.plmn)),
         h('span', { className: 'num' }, time(x.last)), chevron())))] : null);
     if ($('live').open || !this.keys.live) {
       this.keys.live = 1; const l = (App.log || []).slice().reverse();
@@ -172,7 +173,8 @@ const Antenna = {
     const c = App.st.cells.find(x => x.earfcn + '/' + x.pci === key); if (!c) return;
     App.sheet('Antena', h('div', { id: 'aTop' }), h('div', { className: 'panel' }, h('canvas', { id: 'trend', role: 'img', 'aria-label': 'Señal a lo largo del tiempo' }), h('div', { className: 'legend', id: 'aLegend' })),
       h('div', { id: 'aSignal' }), h('div', { id: 'aAlerts' }), h('div', { id: 'aSafe' }), h('div', { id: 'aWho' }), h('div', { id: 'aRadio' }), h('div', { id: 'aUse' }), h('div', { id: 'aNear' }),
-      h('button', { className: 'btn', style: 'width:100%;margin-top:28px', onclick: () => App.run(App.call('copy', this.text()), 'Datos copiados') }, 'Copiar los datos'));
+      h('div', { id: 'aMarkActs', style: 'display:flex;gap:10px;margin-top:28px;flex-wrap:wrap' }),
+      h('button', { className: 'btn', style: 'width:100%', onclick: () => App.run(App.call('copy', this.text()), 'Datos copiados') }, 'Copiar los datos'));
     this.key = key; this.keys = {}; this.points = []; this.update(); $('sheet').scrollTop = 0;
   },
   /* [label, value, explanation]; what the antenna has not said is left out. */
@@ -203,7 +205,7 @@ const Antenna = {
     block(this.keys, 'aTop', [c.signal, me, c.operator, c.cipher, c.barred, alerts.length], () => [h('div', { className: 'big', style: '--q:var(' + color + ')' }, h('div', {}, h('p', { className: 'muted' }, c.operator || (c.plmn ? 'Red ' + c.plmn : 'Red sin identificar')), h('h1', {}, b.name + ', PCI ' + c.pci)),
       h('div', { className: 'dbm' }, c.signal == null ? '' : c.signal, c.signal != null && h('span', {}, ' dBm'))),
       h('div', { style: 'margin:0 4px 10px' }, chip(me ? 'En uso ahora' : 'Ya no la usas', me ? '--brand' : '--muted'), alerts.length ? chip(plural(alerts.length, 'alerta', 'alertas'), '--bad') : chip('Sin alertas', '--ok'),
-        c.cipher === 0 && chip('Sin cifrar', '--bad'), c.cipher > 0 && chip('Cifrada', '--ok'), c.barred && chip('Acceso restringido', '--warn'))]);
+        c.cipher === 0 && chip('Sin cifrar', '--bad'), c.cipher > 0 && chip('Cifrada', '--ok'), c.barred && chip('Acceso restringido', '--warn'), c.marked && chip('Marcada', '--warn'))]);
     const meters = c.advance == null ? null : Math.round(c.advance * 78.12);
     block(this.keys, 'aSignal', [c.signal, c.rsrq, c.sinr, c.cqi, meters], () => { const f = (k, v, u, s) => v == null ? null : h('div', {}, h('span', {}, k), h('strong', {}, v + u), h('p', { className: 's' }, s));
       const l = [f('Potencia (RSRP)', c.signal, ' dBm', word), f('Calidad (RSRQ)', c.rsrq, ' dB', c.rsrq >= -10 ? 'Buena' : c.rsrq >= -15 ? 'Regular' : 'Mala'), f('Señal a ruido', c.sinr, ' dB', c.sinr >= 13 ? 'Buena' : c.sinr >= 0 ? 'Regular' : 'Mala'),
@@ -213,8 +215,18 @@ const Antenna = {
     block(this.keys, 'aNear', [c.neighbors, c.neighborsAt], () => c.neighbors && c.neighbors.length ? [h('h2', {}, 'Vecinas que mide tu teléfono'), h('div', { className: 'panel' }, c.neighbors.map(n => h('div', { className: 'near' }, h('span', {}, 'PCI ' + n.pci),
       h('div', { className: 'bar' }, h('i', { style: 'width:' + (n.signal == null ? 0 : Math.min(100, Math.max(4, (n.signal + 125) / 60 * 100))) + '%' })), h('span', { className: 'num' }, n.signal == null ? 'Sin dato' : n.signal + ' dBm')))),
       h('p', { className: 'small muted', style: 'margin:8px 4px 0' }, 'Medidas a las ' + time(c.neighborsAt))] : null);
-    const key = this.key, p = await App.call('history', key).catch(() => []); if (this.key !== key) return;
+    const key = this.key, marks = await App.call('marks').catch(() => []), ent = marks.find(m => m.key === key);
+    const acts = $('aMarkActs');
+    if (acts) acts.replaceChildren(
+      h('button', { className: 'btn', style: 'flex:1', onclick: () => this.toggleMark(!!ent?.user) }, ent?.user ? 'Quitar tu marca' : 'Marcar antena'),
+      ent?.alerts?.length ? h('p', { className: 'small muted', style: 'width:100%;margin:0' }, plural(ent.alerts.length, 'alerta guardada', 'alertas guardadas') + ' en Marcados') : null);
+    const p = await App.call('history', key).catch(() => []); if (this.key !== key) return;
     if (p.length !== this.points.length || !this.drawn || (p.length && p[p.length - 1][0] !== this.points[this.points.length - 1][0])) { this.points = p; this.draw(c); }
+  },
+  async toggleMark(userOn) {
+    const key = this.key; if (!key) return;
+    await App.run(App.call('mark', JSON.stringify({ key, on: !userOn })), userOn ? 'Marca quitada' : 'Antena marcada');
+    this.update();
   },
   draw(c) {
     const e = $('trend'); if (!e) return; this.drawn = true;
@@ -232,6 +244,42 @@ const Antenna = {
     x.fillStyle = v('--brand'); x.beginPath(); x.arc(X(t1), Y(p[p.length - 1][1]), 5, 0, 7); x.fill();
     note([time(t0) + ' a ' + time(t1), 'Peor ' + c.lowest + ', mejor ' + c.best + ' dBm']);
   },
+};
+
+const Marked = {
+  async show() {
+    const items = await App.call('marks');
+    const row = m => {
+      const cell = m.cell || {}, parts = (m.key || '').split('/'), earfcn = cell.earfcn ?? +parts[0], pci = cell.pci ?? +parts[1];
+      const b = band(earfcn), alerts = m.alerts || [];
+      const sub = [m.user && 'Tu marca', alerts.length && plural(alerts.length, 'alerta', 'alertas')].filter(Boolean).join(' · ')
+        || 'Sin detalle';
+      return h('button', { className: 'item', onclick: () => { if (App.st?.cells?.find(c => c.earfcn + '/' + c.pci === m.key)) Antenna.open(m.key); else this.detail(m); } },
+        h('div', {}, h('p', { className: 't' }, b.name + ', PCI ' + pci), h('p', { className: 's' }, sub)));
+    };
+    const panel = kids => h('div', { className: 'panel' }, kids);
+  $('view').replaceChildren(h('h1', {}, 'Marcados'),
+      h('p', { className: 'muted', style: 'margin-bottom:16px' }, 'Se guardan en el teléfono (sin CSV). Las alertas se añaden solas; puedes marcar antenas a mano.'),
+      items.length ? panel(items.map(row)) : h('div', { className: 'empty' }, h('b', {}, 'Nada marcado aún'), 'Las alertas y tus marcas aparecerán aquí.'),
+      h('h2', {}, 'En el dispositivo'),
+      panel(
+        h('p', { className: 'small muted', style: 'margin:8px 4px' }, 'Archivo principal: captures/marks.json · Espejo: marks-export-latest.json'),
+        h('button', { className: 'item', onclick: async () => { const r = await App.run(App.call('exportMarks'), 'Copia guardada'); if (r) this.toast(r.name + ' en captures'); } }, h('div', {}, h('p', { className: 't' }, 'Guardar copia fechada'), h('p', { className: 's' }, 'Otro JSON en captures/, además del archivo principal.'))),
+        h('button', { className: 'item', onclick: () => App.run(App.call('shareMark', ''), null) }, h('div', {}, h('p', { className: 't' }, 'Compartir…'), h('p', { className: 's' }, 'Opcional; el original sigue en el teléfono.')))));
+  },
+  detail(m) {
+    const cell = m.cell || {}, lines = [];
+    if (m.user) lines.push(['Marcada por ti', time(m.userAt)]);
+    (m.alerts || []).slice().reverse().forEach(a => lines.push([a.detector + ' (' + a.level + ')', time(a.time) + (a.lat != null ? ', ' + a.lat + ', ' + a.lon : '')]));
+    App.sheet('Marcado', h('div', { className: 'panel' }, lines.map(([k, v]) => h('div', { className: 'kv' }, h('span', {}, k), h('strong', {}, v)))),
+      cell.plmn && h('p', { className: 'muted' }, 'Red ' + cell.plmn + ', TAC ' + cell.tac),
+      h('button', { className: 'btn danger', style: 'width:100%;margin-top:20px', onclick: async () => {
+        if (await App.ask('¿Quitar de Marcados?', 'Borra este registro del teléfono.', 'Quitar', true)) {
+          await App.run(App.call('removeMark', m.key), 'Quitado'); App.back(); this.show();
+        }
+      } }, 'Quitar de Marcados'));
+  },
+  toast: t => App.toast(t),
 };
 
 const Recordings = {

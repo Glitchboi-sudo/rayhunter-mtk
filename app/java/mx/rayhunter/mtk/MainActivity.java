@@ -101,7 +101,14 @@ public final class MainActivity extends Activity {
         switch (method) {
             case "state": {
                 TelephonyManager t = getSystemService(TelephonyManager.class);
-                return HunterService.state(Long.parseLong(arg)).put("operator", t.getNetworkOperatorName()).put("home", HunterService.homePlmn(a));
+                JSONObject st = HunterService.state(Long.parseLong(arg));
+                JSONArray cells = st.getJSONArray("cells");
+                for (int i = 0; i < cells.length(); i++) {
+                    JSONObject x = cells.getJSONObject(i);
+                    String key = x.optInt("earfcn") + "/" + x.optInt("pci");
+                    if (Marks.isMarked(a, key)) x.put("marked", true);
+                }
+                return st.put("operator", t.getNetworkOperatorName()).put("home", HunterService.homePlmn(a));
             }
             case "history": return HunterService.history(arg);
             case "toggle": {
@@ -125,6 +132,37 @@ public final class MainActivity extends Activity {
             }
             case "catalog": return new JSONObject(Native.catalog());
             case "recordings": return Store.list(a, HunterService.recordingName());
+            case "marks": return Marks.list(a);
+            case "mark": {
+                JSONObject o = new JSONObject(arg);
+                String key = o.getString("key");
+                boolean on = o.getBoolean("on");
+                JSONObject cell = HunterService.cellSnapshot(key);
+                if (cell.length() == 0 && on) {
+                    JSONObject e = Marks.entry(a, key);
+                    if (e != null && e.has("cell")) cell = e.getJSONObject("cell");
+                }
+                Marks.setUserMark(a, key, on, cell.length() > 0 ? cell : null, HunterService.recordingName());
+                return true;
+            }
+            case "removeMark":
+                Marks.remove(a, arg);
+                return true;
+            case "exportMarks": {
+                File f = Marks.exportDated(a);
+                return new JSONObject().put("name", f.getName()).put("path", f.getAbsolutePath())
+                        .put("size", f.length());
+            }
+            case "shareMark": {
+                File f = arg.isEmpty() ? Marks.exportMirror(a) : new File(Store.dir(a), arg);
+                if (!f.exists()) throw new IOException("No existe " + f.getName());
+                Uri u = CaptureProvider.uri(f);
+                Intent i = new Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, u)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                i.setClipData(ClipData.newRawUri(f.getName(), u));
+                startActivity(Intent.createChooser(i, null));
+                return true;
+            }
             case "report": {
                 File f = Store.part(a, arg, ".ndjson");
                 JSONArray rows = new JSONArray();
